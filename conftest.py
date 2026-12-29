@@ -65,4 +65,34 @@ def created_courier(client, unique_courier_data):
 
 # --- НОВЫЙ Allure-хук для автоматических вложений при падении ---
 
-...
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_makereport(item, call):
+    outcome = yield
+    report = outcome.get_result()
+
+    if not report.failed:
+        return
+
+    allure.attach(
+        report.longreprtext,
+        name=f"Ошибка на этапе {report.when}",
+        attachment_type=allure.attachment_type.TEXT,
+    )
+
+    client = item.funcargs.get("client")
+    request_data = getattr(client, "last_request", None)
+    response = getattr(client, "last_response", None)
+
+    if request_data is not None:
+        allure.attach(
+            json.dumps(request_data, ensure_ascii=False, indent=2),
+            name="Запрос на момент падения (авто)",
+            attachment_type=allure.attachment_type.JSON,
+        )
+
+    if response is not None:
+        allure.attach(
+            f"Статус: {response.status_code}\n\n{response.text}",
+            name="Ответ на момент падения (авто)",
+            attachment_type=allure.attachment_type.TEXT,
+        )

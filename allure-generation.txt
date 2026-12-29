@@ -1,0 +1,8 @@
+﻿Allure Report
+Command: allure generate allure-results/step-80 -o allure-report
+Report successfully generated to .\allure-report
+Total: 8
+Passed: 8
+Failed: 0
+Broken: 0
+Skipped: 0

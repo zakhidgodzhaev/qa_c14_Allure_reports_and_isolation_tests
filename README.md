@@ -1,6 +1,7 @@
-# API-тестирование сервиса курьеров
+﻿# API-тестирование сервиса курьеров
 
-Проект содержит автоматизированные API-тесты для сервиса курьеров с использованием **Pytest**, **Requests**, **Pydantic** и **Allure Report**.
+Проект содержит автоматизированные API-тесты сервиса курьеров.
+Для тестирования используется локальный REST API на Flask.
 
 ## Используемые технологии
 
@@ -8,97 +9,132 @@
 - Pytest
 - Requests
 - Flask
-- Pydantic
+- Pydantic 2
 - Allure Report
+- python-dotenv
 
 ## Структура проекта
 
-.
-├── api_client.py          # API-клиент
-├── fake_api.py            # Тестовый REST API на Flask
-├── models.py              # Pydantic-модели
-├── conftest.py            # Фикстуры Pytest
-├── test_couriers.py       # API-тесты
-├── requirements.txt
-├── pytest.ini
-└── README.md
+| Файл | Назначение |
+|---|---|
+| api_client.py | API-клиент для работы с курьерами |
+| fake_api.py | Локальный REST API |
+| conftest.py | Фикстуры, подготовка и очистка данных, хук Allure |
+| models.py | Pydantic-модель ответа |
+| test_couriers.py | Автоматизированные тесты |
+| requirements.txt | Зависимости проекта |
+| pytest.ini | Настройки Pytest |
+| .env.example | Пример переменных окружения |
+| allure-generation.txt | Лог успешной генерации отчёта Allure |
 
-## Установка
+## Установка и настройка
 
-Создать виртуальное окружение:
+Для запуска необходим Python 3.11 или выше.
 
+Команды для Windows PowerShell выполняются из корневой папки проекта.
+
+### 1. Создание виртуального окружения
+
+```powershell
 python -m venv .venv
+```
 
-Активировать его.
+### 2. Установка зависимостей
 
-Windows
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-.venv\Scripts\activate
+### 3. Настройка переменных окружения
 
-Linux / macOS
+Создайте файл .env на основе примера, если он ещё отсутствует.
 
-source .venv/bin/activate
+```powershell
+Copy-Item .env.example .env
+```
 
-Установить зависимости:
+Переменные окружения:
 
-pip install -r requirements.txt
+- API_BASE_URL — базовый адрес API.
+- AUTH_TOKEN — токен авторизации.
+
+Локальный сервер запускается автоматически через фикстуру fake_server.
+Перед запуском убедитесь, что порт 5001 свободен.
 
 ## Запуск тестов
 
 Запуск всех тестов:
 
-pytest
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v
+```
 
-или
+Запуск отдельного теста:
 
-pytest -v
+```powershell
+.\.venv\Scripts\python.exe -m pytest test_couriers.py::TestCourierClient::test_create_courier -v
+```
 
+## Формирование отчёта Allure
 
-Запуск с генерацией Allure-отчета:
+Для просмотра отчёта необходимо установить Java и Allure Commandline.
 
-pytest --alluredir=allure-results
+Запуск тестов со сбором результатов:
 
-## Просмотр Allure-отчета
+```powershell
+.\.venv\Scripts\python.exe -m pytest -v --alluredir=allure-results/latest --clean-alluredir
+```
 
-После выполнения тестов:
+Просмотр отчёта:
 
-allure serve allure-results
+```powershell
+allure serve allure-results/latest
+```
 
-или
+Генерация HTML-отчёта:
 
-allure generate allure-results --clean -o allure-report
+```powershell
+allure generate allure-results/latest --clean -o allure-report
+```
+
+Открытие сформированного отчёта:
+
+```powershell
 allure open allure-report
+```
 
-> Для просмотра отчета должен быть установлен Allure Commandline и Java.
+## Тестовые сценарии
 
-## Что проверяется
+| № | Сценарий | Ожидаемый результат |
+|---|---|---|
+| 1 | Получение курьера по ID | 200 |
+| 2 | Создание курьера | 201 |
+| 3 | Обновление курьера | 200 |
+| 4 | Удаление курьера | 204, повторный GET возвращает 404 |
+| 5 | Создание без обязательного поля | 400 |
+| 6 | Обновление несуществующего курьера | 404 |
+| 7 | Недоступность сервера | ConnectionError |
+| 8 | Получение несуществующего курьера | HTTPError, 404 |
 
-### Позитивные сценарии
+## Особенности реализации
 
-- создание курьера;
-- получение курьера по ID;
-- обновление данных курьера;
-- удаление курьера.
+- Каждый CRUD-тест использует собственные тестовые данные.
+- Для курьеров генерируются случайные номера телефонов.
+- Очистка данных выполняется через API с помощью yield и request.addfinalizer.
+- Структура ответов при создании и получении курьера проверяется через CourierModel.model_validate().
+- Значения полей проверяются отдельными assert.
+- Исключения проверяются через pytest.raises().
+- Метод raise_for_status() вызывается внутри API-клиента.
+- Для имитации ошибки подключения используется monkeypatch.
+- Тесты разделены на логические шаги Allure.
+- К отчёту прикрепляются запросы и ответы сервера.
+- При падении теста хук pytest_runtest_makereport автоматически прикрепляет доступные диагностические данные.
 
-### Негативные сценарии
+## Результаты контрольного запуска
 
-- получение несуществующего курьера;
-- создание курьера без обязательного поля;
-- недоступность сервера (ConnectionError).
+- Всего тестов — 8.
+- Успешно пройдено — 8.
+- Ошибок — 0.
+- Пропущено — 0.
 
-## Особенности проекта
-
-- используется отдельный API-клиент (`CourierAPIClient`);
-- применяются фикстуры Pytest;
-- данные для тестов генерируются автоматически;
-- используется Pydantic для валидации ответов API;
-- Allure автоматически прикладывает:
-  - HTTP-запрос;
-  - HTTP-ответ;
-  - информацию об ошибке при падении теста.
-
-## Запуск
-
-1. Активировать виртуальное окружение. y
-3. Выполнить: pytest --alluredir=allure-results
-4. Открыть отчет: allure serve allure-results
+[Лог генерации отчёта Allure](allure-generation.txt)

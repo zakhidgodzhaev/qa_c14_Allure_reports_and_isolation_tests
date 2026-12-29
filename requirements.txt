@@ -2,5 +2,5 @@ pytest
 python-dotenv
 flask
 requests
-pydantic
+pydantic>=2,<3
 allure-pytest
